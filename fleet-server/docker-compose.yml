@@ -1,0 +1,40 @@
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: ota-mosquitto
+    restart: unless-stopped
+    ports:
+      - "${MQTT_TLS_PORT:-8883}:8883"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto/passwd:/mosquitto/config/passwd:ro
+      - ../certs:/mosquitto/certs:ro
+      - mosquitto_data:/mosquitto/data
+
+  fleet-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ota-fleet-server
+    restart: unless-stopped
+    depends_on:
+      - mosquitto
+    ports:
+      - "${FLEET_HTTPS_PORT:-8443}:8443"
+    env_file:
+      - path: ../.env
+        required: false
+    environment:
+      - MQTT_HOST=mosquitto
+      - MQTT_TLS_PORT=8883
+      - FLEET_DB_PATH=/app/data/fleet.db
+      - FLEET_RELEASES_DIR=/app/data/releases
+      - FLEET_CA_CERT=/app/tlscerts/ca.crt
+      - FLEET_PUB_KEY=/app/certs/fw_sign_pub.pem
+    volumes:
+      - ../certs:/app/tlscerts:ro
+      - ./certs:/app/certs:ro
+      - ./data:/app/data
+
+volumes:
+  mosquitto_data:
